@@ -110,3 +110,20 @@
 @media(max-width:360px){
   .lobby-manage .ic,.watchFooter:has(.watchJoin) strong .ic{display:none}
 }
+
+.member-tools{display:flex;align-items:center;gap:7px;flex:none}
+.member-tools button{height:40px;padding:0 12px;font-size:14px;white-space:nowrap}
+.member-transfer{border:1px solid #bfdbcb;background:#e7f2e9;color:#1b564b;border-radius:22px}
+.member-host{flex:none}
+@media(max-width:420px){
+  .member-tools{gap:5px}
+  .member-tools button{padding-inline:9px;font-size:13px}
+  .members .member-row:has(.member-transfer){display:grid;grid-template-columns:var(--size) minmax(0,1fr);gap:7px 10px}
+  .members .member-row:has(.member-transfer) .member-tools{grid-column:2}
+  .members .member-row:has(.member-transfer) .member-tools button{flex:1}
+}
+@media(max-height:460px) and (orientation:landscape){
+  .member-dialog .modalBody{padding-block:9px 12px}
+  .member-dialog .row{margin-top:10px}
+  .member-dialog .member-warning{margin-top:4px;line-height:1.45}
+}

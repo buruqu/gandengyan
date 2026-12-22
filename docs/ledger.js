@@ -55,7 +55,7 @@ const ledgerView=(()=>{
         if(!all&&e.type!=='play')return '';
         const key=' data-ld-key="'+i+'-'+j+'"';
         if(e.type==='draw')return '<li class="ld-draw"'+key+'>'+(e.count?name(e)+' 摸 '+e.count+' 张':'牌堆已空，未摸牌')+'</li>';
-        const player='<b class="ld-name'+(s.me===e.seat?' ld-me':'')+'">'+name(e)+'</b>';
+        const player='<b class="ld-name'+(s.me===e.seat?' ld-me':'')+'">'+name(e)+(e.auto?'<small class="auto-tag">'+(e.timedOut?'超时托管':'托管')+'</small>':'')+'</b>';
         if(e.type==='pass')return '<li class="ld-pass"'+key+'>'+player+'<span>过牌</span></li>';
         return '<li class="ld-play"'+key+'>'+player+'<div class="ld-cards">'+e.cards.map(face).join('')+'</div>'+
           '<span class="ld-label">'+(!j?'<strong>领出</strong>':'')+esc(e.combo.label)+'</span></li>';

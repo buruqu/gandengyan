@@ -17,23 +17,28 @@ function watchersChanged(prev,s){
 function memberButton(p,label,cls){
   return btn('pickMember',label,cls,'data-member="'+esc(p.id)+'" aria-label="移出'+esc(p.name||'观众 '+p.number)+'"');
 }
-function memberRow(p,host,controls){
+function memberRow(p,host,controls,self=false){
   const watching=p.number!=null;
   const title=watching?'观众 '+p.number:p.name;
   const face=watching?'<span class="member-eye">'+icon('eye')+'</span>':portrait(p.avatar);
-  const note=(watching?'观战':(p.slot+1)+' 号座 · '+p.score+' 分')+(p.online?'':' · 已离线');
-  const control=!controls?'':host?'<span class="member-host">房主 · 我</span>':memberButton(p,'移出','member-remove');
+  const note=(watching?'观战':(p.slot+1)+' 号座 · '+p.score+' 分')+
+    (p.online?' · 在线':' · 已离线')+(p.autoPlay?' · 托管中':'');
+  const transfer=!watching&&p.online?btn('askTransfer','转让房主','member-transfer',
+    'data-member="'+esc(p.id)+'" aria-label="转让房主给'+esc(title)+'"'):'';
+  const control=host||self?'<span class="member-host">'+(host?(self?'房主 · 我':'房主'):'我')+'</span>':
+    controls?'<div class="member-tools">'+transfer+memberButton(p,'移出','member-remove')+'</div>':'';
   return '<div class="member-row">'+face+'<div class="member-label"><b>'+esc(title)+'</b><small'+(p.online?'':' class="away"')+'>'+esc(note)+'</small></div>'+control+'</div>';
 }
 function membersHTML(s){
+  const manage=canManage(s),count=manage?s.watchers.length:s.spectatorCount;
   return '<h3>'+icon('group')+'玩家 <small>'+s.players.length+' / '+GDY.MAX_PLAYERS+'</small></h3>'+
-    s.players.map((p,i)=>memberRow(p,i===s.host,true)).join('')+
-    '<h3>'+icon('eye')+'观众 <small>'+s.watchers.length+'</small></h3>'+
-    (s.watchers.length?s.watchers.map(w=>memberRow(w,false,true)).join(''):'<div class="member-empty">还没有人观战</div>');
+    s.players.map((p,i)=>memberRow(p,i===s.host,manage,i===s.me)).join('')+
+    '<h3>'+icon('eye')+'观众 <small>'+count+'</small></h3>'+
+    (!count?'<div class="member-empty">还没有人观战</div>':manage?s.watchers.map(w=>memberRow(w,false,true)).join(''):'');
 }
 function manageRoom(){
-  if(!canManage(state))return;
-  show('成员管理','<div class="members">'+membersHTML(state)+'</div>','members','member-dialog');
+  if(!state.code)return;
+  show(canManage(state)?'成员管理':'房间成员','<div class="members">'+membersHTML(state)+'</div>','members','member-dialog');
 }
 function memberById(s,id){
   if(!canManage(s)||s.players[s.host].id===id)return;
@@ -70,17 +75,53 @@ function checkMemberChoice(){
   error(p?'成员或牌局已变化，请重新确认':'该成员已离开房间');
   return false;
 }
+let transferChoice;
+function askTransfer(b){
+  const p=memberById(state,b.dataset.member);
+  if(!p||p.number!=null||!p.online)return;
+  transferChoice={id:p.id,slot:p.slot,name:p.name};
+  show('转让房主？',memberRow(p,false,false)+
+    '<p class="member-warning">对方将接管房间，你会成为普通玩家。牌局、积分和出牌计时保持不变。</p>'+
+    '<div class="row">'+btn('manageRoom','取消','plain')+btn('confirmTransfer','确认转让','secondary','data-submit')+'</div>',
+    'transfer','member-dialog');
+  modal.querySelector('[data-do="manageRoom"]').focus({preventScroll:true});
+}
+function checkTransfer(){
+  if(screen!=='transfer'||!canManage(state))return false;
+  const p=memberById(state,transferChoice.id);
+  if(p?.online&&p.slot===transferChoice.slot&&p.name===transferChoice.name)return true;
+  manageRoom();
+  error(!p?'对方已离开房间':!p.online?'对方已离线':'成员信息已变化，请重新确认');
+  return false;
+}
+function requestCloseRoom(){
+  if(!canManage(state))return;
+  show('解散房间 '+esc(state.code)+'？',
+    '<p class="member-warning"><strong>解散后所有人都会离开，房间积分和聊天记录将清空。</strong>进行中的牌局会立即中止，本把不计分。原房号和邀请链接将失效。</p>'+
+    '<div class="row">'+btn('close','取消','plain')+btn('confirmCloseRoom','确认解散','member-confirm','data-submit')+'</div>',
+    'closeRoom','member-dialog');
+  modal.querySelector('.row [data-do="close"]').focus({preventScroll:true});
+}
+const memberActions={
+  askTransfer,
+  confirmTransfer:()=>{if(checkTransfer())send('transfer',{targetId:transferChoice.id});}
+};
 function refreshMembers(previous){
-  if(screen!=='members'&&screen!=='kick')return;
-  if(!canManage(state)){dismiss();return;}
+  if(!['members','kick','transfer','closeRoom'].includes(screen))return;
+  if(screen!=='members'&&!canManage(state)){dismiss();return;}
   if(screen==='kick'){checkMemberChoice();return;}
-  if(previous && !watchersChanged(previous,state) && previous.players.length===state.players.length &&
-     state.players.every((p,i)=>['id','slot','name','avatar','score','online'].every(k=>p[k]===previous.players[i][k])))return;
+  if(screen==='transfer'){checkTransfer();return;}
+  if(screen==='closeRoom')return;
+  if(previous&&canManage(previous)!==canManage(state)){manageRoom();return;}
+  if(previous && previous.host===state.host && previous.spectatorCount===state.spectatorCount &&
+     !watchersChanged(previous,state) && previous.players.length===state.players.length &&
+     state.players.every((p,i)=>['id','slot','name','avatar','score','online','autoPlay'].every(k=>p[k]===previous.players[i][k])))return;
   const body=modal.querySelector('.modalBody'),scroll=body.scrollTop;
-  const focus=document.activeElement?.dataset.member;
+  const focus=document.activeElement?.dataset;
   body.querySelector('.members').innerHTML=membersHTML(state);
   body.scrollTop=scroll;
-  if(focus)Array.from(body.querySelectorAll('[data-member]')).find(el=>el.dataset.member===focus)?.focus({preventScroll:true});
+  if(focus?.member)Array.from(body.querySelectorAll('[data-member]')).find(el=>
+    el.dataset.member===focus.member&&el.dataset.do===focus.do)?.focus({preventScroll:true});
 }
 function confirmKick(){
   if(checkMemberChoice())send('kick',memberChoice.request);

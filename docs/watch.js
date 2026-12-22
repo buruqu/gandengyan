@@ -25,7 +25,7 @@ function watchBoard(state) {
   const eye='<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 12Q12-4 22 12Q12 28 2 12Z"/><circle cx="12" cy="12" r="3.5" fill="currentColor"/></svg>';
   return '<div class="watchArena">'+players.map(player).join('')+
     '<div class="center watchCenter">'+onTable+
-    '<div class="watchTurn" role="status">'+icon(ended?'star':'play')+'<b>'+esc(name)+'</b>'+
+    '<div class="watchTurn" role="status">'+(ended?icon('star'):clockMarkup(state,true))+'<b>'+esc(name)+'</b>'+
     (ended?'获胜':last?'接牌':'领出')+'</div></div></div>'+
     '<div class="watchFooter"><strong>'+eye+watcherTitle(state)+'</strong>'+
     btn('history',icon('history')+'记录','mini')+

@@ -113,21 +113,57 @@ function profile(data, players, current) {
   return {name:name.trim(),slot,avatar};
 }
 function player(data,now,players=[]) {
-  return {...profile(data,players), id:randomBytes(9).toString("base64url"), sent:[], joinSeq:0, score:0, token:randomBytes(24).toString('hex'), seen:now};
+  return {...profile(data,players), id:randomBytes(9).toString("base64url"), sent:[], joinSeq:0, score:0, autoPlay:false, token:randomBytes(24).toString('hex'), seen:now};
 }
 const online = (p, now) => now - p.seen < 10000;
+const AUTO_DELAY=1500;
+function validTurnSeconds(seconds) {
+  if (!Number.isInteger(seconds) || (seconds!==0 && (seconds<5 || seconds>300)))
+    fail(400,'出牌时间须为 5～300 秒的整数，或选不限时');
+  return seconds;
+}
+function resetControl(room) {
+  room.turnDeadline=null;
+  for (const p of room.players) p.autoPlay=false;
+}
+function startTurn(room, now) {
+  const active=room.players[room.game.turn];
+  const delay=active.autoPlay ? AUTO_DELAY : room.turnSeconds*1000;
+  room.turnDeadline=delay ? now+delay : null;
+}
+// Manual plays, timed-out turns and subsequent automatic turns settle through one path.
+function play(room, ids, now, timedOut=false) {
+  const {game,players}=room;
+  const actor=players[game.turn], index=game.history.length;
+  GDY.act(game,game.turn,ids);
+  // Passing may also append a draw. Only the first event is the actor's decision.
+  if (timedOut) {
+    actor.autoPlay=true;
+    game.history[index].timedOut=true;
+  }
+  if (actor.autoPlay) game.history[index].auto=true;
+  if (game.winner!==null) {
+    room.completed++;
+    room.dealer=players[game.winner];
+    players.forEach((p,i)=>p.score+=game.delta[i]);
+    resetControl(room);
+  } else startTurn(room,now);
+  room.version++;
+}
 function remove(room, p, reason) {
   const interrupted = room.game && room.game.winner === null;
   room.players.splice(room.players.indexOf(p), 1);
   room.game = null;
+  resetControl(room);
   if (!interrupted) room.gameNo = room.completed;
   if (room.host === p) room.host = room.players[0];
   if (room.dealer === p) room.dealer = room.players[0];
   room.message = p.name + reason + (interrupted ? '，本局中止，不计分' : '');
   room.version++;
 }
-function roster(players,now) {
-  return players.map(q=>({id:q.id,name:q.name,slot:q.slot,avatar:q.avatar,score:q.score,online:online(q,now)}));
+function roster(players,now,preview=false) {
+  return players.map(q=>({id:q.id,name:q.name,slot:q.slot,avatar:q.avatar,score:q.score,online:online(q,now),
+    ...(!preview?{autoPlay:q.autoPlay}:{})}));
 }
 function kick(room, host, data, now) {
   if (room.host!==host) fail(403,'仅房主可移出成员');
@@ -155,7 +191,7 @@ function validLimit(value) {
 }
 function matchInfo(room) {
   const {handLimit,completed,matchNo,nextLimit}=room;
-  return {handLimit,completed,matchNo,nextLimit,matchOver:completed===handLimit,
+  return {handLimit,completed,matchNo,nextLimit,turnSeconds:room.turnSeconds,matchOver:completed===handLimit,
     spectatorCount:room.watchers.size};
 }
 function view(room, p, now) {
@@ -163,6 +199,7 @@ function view(room, p, now) {
   const me = players.indexOf(p);
   const spectator=me===-1;
   return {code,...matchInfo(room),spectator,chatSeq:spectator?0:room.chatSeq, token:p.token, me, host:players.indexOf(room.host), version, gameNo, message,
+    serverNow:now,turnDeadline:room.turnDeadline,
     ...(room.host===p?{dealId:room.dealId,watchers:Array.from(room.watchers.values(),w=>({id:w.id,number:w.number,online:online(w,now)}))}:{}),
     ...(spectator?{watcherNumber:p.number}:{}),
     players:roster(players,now),
@@ -200,6 +237,11 @@ function createServer(clock = Date.now, env = process.env) {
     for (const p of [...room.players])
       if (now - p.seen >= 120000) remove(room,p,'长时间掉线，已离桌');
     if (!room.players.length) rooms.delete(room.code);
+    // Synchronous with request handling: whichever checks the deadline first advances it once.
+    if (room.turnDeadline!==null && now>=room.turnDeadline) {
+      const actor=room.players[room.game.turn];
+      play(room,GDY.bot(room.game),now,!actor.autoPlay);
+    }
   }
   function api(action, data) {
     const now = clock();
@@ -210,7 +252,8 @@ function createServer(clock = Date.now, env = process.env) {
       do {code = String(randomInt(100000,1000000));} while (rooms.has(code));
       const p = player(data,now);
       const handLimit=validLimit(data.handLimit===undefined?8:data.handLimit);
-      const room = {code,handLimit,nextLimit:handLimit,completed:0,matchNo:1,watchers:new Map(),watcherSeq:0,kicked:new Map(),
+      const turnSeconds=validTurnSeconds(data.turnSeconds===undefined?30:data.turnSeconds);
+      const room = {code,turnSeconds,turnDeadline:null,handLimit,nextLimit:handLimit,completed:0,matchNo:1,watchers:new Map(),watcherSeq:0,kicked:new Map(),
         messages:[],chatSeq:0,players:[p],host:p,dealer:p,version:1,gameNo:0,dealId:0,game:null,message:''};
       rooms.set(code,room);
       return view(room,p,now);
@@ -222,7 +265,7 @@ function createServer(clock = Date.now, env = process.env) {
       fail(401,'你已被房主移出房间');
     const {players,game} = room;
     const playing = game && game.winner===null;
-    if (action==='preview') return {code:room.code,players:roster(players,now),playing:!!playing,...matchInfo(room)};
+    if (action==='preview') return {code:room.code,players:roster(players,now,true),playing:!!playing,...matchInfo(room)};
     if (action==='watch') {
       if (room.watchers.size>=32) fail(409,'观战人数已满，请稍后再试');
       const watcher={id:randomBytes(9).toString('base64url'),number:++room.watcherSeq,token:randomBytes(24).toString('hex'),seen:now};
@@ -258,6 +301,34 @@ function createServer(clock = Date.now, env = process.env) {
     p.seen = now;
     switch(action) {
       case 'kick': kick(room,p,data,now); break;
+      case 'transfer': {
+        if (room.host!==p) fail(403,'仅房主可转让房主');
+        const next=players.find(q=>q.id===data.targetId);
+        if (!next || next===p || !online(next,now)) fail(409,'请选择其他在线玩家');
+        room.host=next;
+        if (!room.gameNo) room.dealer=next;
+        room.version++;
+        break;
+      }
+      case 'closeRoom':
+        if (room.host!==p) fail(403,'仅房主可解散房间');
+        rooms.delete(room.code);
+        return {ok:true};
+      case 'timing': {
+        if (room.host!==p) fail(403,'仅房主可调整出牌时间');
+        const seconds=validTurnSeconds(data.turnSeconds);
+        if (seconds===room.turnSeconds) break;
+        room.turnSeconds=seconds;
+        if (playing && !players[game.turn].autoPlay) startTurn(room,now);
+        break;
+      }
+      case 'auto':
+        if (!playing) fail(409,'当前没有进行中的对局');
+        if (typeof data.enabled!=='boolean') fail(400,'请选择是否托管');
+        if (data.enabled===p.autoPlay) break;
+        p.autoPlay=data.enabled;
+        if (players[game.turn]===p) startTurn(room,now);
+        break;
       case 'chat': return chat(room,p,data,now);
       case 'sync': break;
       case 'profile': {
@@ -303,21 +374,18 @@ function createServer(clock = Date.now, env = process.env) {
         room.version++;
         // An interrupted hand can be dealt again with the same gameNo.
         room.dealId=room.version;
+        resetControl(room);
+        startTurn(room,now);
         break;
       case 'act':
         if (!playing) fail(409,'当前没有进行中的对局');
         if (data.version!==room.version) fail(409,'牌局已更新，请重新选牌');
         if (players[game.turn]!==p) fail(403,'还没轮到你');
+        if (p.autoPlay) fail(409,'请先取消托管');
         if (!Array.isArray(data.ids) || data.ids.length>game.hands[game.turn].length ||
             !data.ids.every(Number.isInteger) || new Set(data.ids).size!==data.ids.length)
           fail(400,'选牌无效');
-        try {GDY.act(game,game.turn,data.ids);} catch(e) {fail(400,e.message);}
-        if (game.winner!==null) {
-          room.completed++;
-          room.dealer = players[game.winner];
-          players.forEach((q,i)=>q.score+=game.delta[i]);
-        }
-        room.version++;
+        try {play(room,data.ids,now);} catch(e) {fail(400,e.message);}
         break;
       default: fail(404,'接口不存在');
     }
@@ -391,8 +459,17 @@ function createServer(clock = Date.now, env = process.env) {
     for (const [peer,bucket] of admissions) if (now>=bucket.until) admissions.delete(peer);
     for (const room of rooms.values()) expire(room,now);
   },15000);
+  // A single scheduler covers inactive tabs as well as connected players. Requests
+  // run the same deadline check, so a late action cannot slip through between ticks.
+  const turns=setInterval(()=>{
+    const now=clock();
+    for (const room of rooms.values()) {
+      if (room.turnDeadline!==null && now>=room.turnDeadline) expire(room,now);
+    }
+  },200);
   timer.unref();
-  server.on('close',()=>clearInterval(timer));
+  turns.unref();
+  server.on('close',()=>{clearInterval(timer);clearInterval(turns);});
   return server;
 }
 module.exports={createServer};
