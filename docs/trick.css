@@ -1,0 +1,74 @@
+.center.roundCenter{width:51vw;top:56.4%;transform:translate(-50%,-100%);gap:clamp(5px,.95dvh,10px)}
+.roundCenter .turn{margin-top:0}
+.roundCenter .turn b{max-width:39vw}
+.trickPlays{--w:min(5.35vw,7.55dvh,81px);--step:.76;--caption:clamp(12px,1.76dvh,18px);--gap:min(1.5vw,2.4dvh);display:flex;align-items:flex-end;justify-content:center;flex-wrap:wrap;gap:var(--gap);padding:4px 2px;box-sizing:border-box;width:100%;overflow:visible;pointer-events:auto;scrollbar-width:thin;scrollbar-color:#825d4080 transparent}
+.trickPlay{display:flex;flex-direction:column;align-items:center;gap:clamp(5px,.9dvh,9px);min-width:0;flex:none}
+.faceRun{display:flex;position:relative;isolation:isolate;justify-content:center;align-items:center}
+.landed{display:block;flex-shrink:0;width:var(--w);transform-origin:50% 90%}
+.landed+.landed{margin-left:calc(var(--w)*(var(--step) - 1))}
+.landed .card{pointer-events:none}
+.byline{display:flex;align-items:center;gap:.4em;max-width:min(15vw,12em);font-weight:600;font-size:var(--caption);line-height:1.32;white-space:nowrap;padding:.19em .64em;background:#51311ddd;color:#fff9e8;border:1px solid #fff0c641;box-shadow:0 1px 3px #35160235;border-radius:2em}
+.byline b{overflow:hidden;text-overflow:ellipsis;font-weight:650}
+.byline span{font-weight:650;color:#ffe2a5}
+.byline span:before{content:'· ';font-weight:800}
+.newest .byline{background:#12634f;border-color:#fdeabf9c}
+.newest .card{box-shadow:0 0 0 1.5px #d49037,0 3px 0 #dca45e,0 5px 9px #361e1454}
+.trickPlays.snug{--gap:clamp(5px,1vw,12px);--step:.5;--w:min(5vw,6.8dvh,68px)}
+.trickPlays.snug .byline{max-width:min(8em,15vw)}
+.trickPlays.snug .byline span{display:none}
+.trickPlays.small{--w:clamp(22px,4.95dvh,51px);--step:.6;--caption:clamp(10px,1.55dvh,14px)}
+.trickPlays.small .corner{font-size:calc(var(--w)*.38)}
+.trickPlays.small .corner:last-child,.trickPlays.small .card:not(.joker) .middle,.trickPlays.small .joker .corner{display:none}
+.trickPlays.small .corner{align-items:center;left:8%;top:8%;line-height:1}
+.trickPlays.small .corner svg{width:.76em;height:.76em;margin-top:.15em}
+.trickPlays.small .joker .middle{font-size:calc(var(--w)*.38);writing-mode:vertical-rl;inset:0 0 0 4%;justify-items:center}
+.trickPlays.small .byline{padding:.06em .42em;max-width:min(6.5em,14vw)}
+.trickPlays.tiny{--w:clamp(19px,3.75dvh,35px);--step:.74;--gap:6px;row-gap:5px;--caption:clamp(10px,1.37dvh,13px)}
+.trickPlays.tiny .byline{max-width:4.8em}
+.trickPlays.tiny .trickPlay{gap:4px}
+.trickPlays.tiny .corner{font-size:calc(var(--w)*.474);letter-spacing:-.09em}
+.trickPlays.tiny .card{box-shadow:0 1px 2px #48200570}
+.trickPlays.micro{--w:20px;--step:.87;overflow:auto;overscroll-behavior:contain;--caption:10px;--gap:5px}
+.trickPlays.micro .byline{max-width:4.4em}
+.trickPlays.micro .card{aspect-ratio:.82}
+.trickPlays.micro .trickPlay{gap:2px}
+.trickPlays.micro .faceRun{max-width:100%}
+.drawNote{position:absolute;bottom:105%;left:50%;transform:translateX(-50%);max-width:55vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;z-index:2;color:#fff5d9;background:#155744f5;border:1px solid #f0cb81;box-shadow:0 2px 6px #2e170040;padding:.4em 1em;font-size:clamp(12px,1.95dvh,20px);font-weight:650;border-radius:30px;pointer-events:none}
+.cardFlight{position:absolute;inset:0;pointer-events:none;z-index:4;overflow:hidden}
+.cardFlight .trickPlays{pointer-events:none}
+.stockBack{position:absolute;display:grid;place-items:center;aspect-ratio:.708;border-radius:8%;border:2px solid #ffebc5;background:repeating-linear-gradient(45deg,transparent 0 4px,#ffe6b326 4px 5px),repeating-linear-gradient(-45deg,transparent 0 4px,#ffe6b326 4px 5px),linear-gradient(145deg,#b95349,#78292b);box-shadow:0 3px 9px #40190566,inset 0 0 0 2px #e5b37d;color:#ffdc98}
+.stockBack .ic{width:58%;height:auto}
+.drawNote~*{pointer-events:none}
+.center:has(.drawNote) .crest{visibility:hidden}
+.watchCenter{width:43vw}
+.watchTable.count4 .watchCenter{width:38vw}
+@media(max-width:930px) and (orientation:portrait){
+ .watchTable .watchCenter{width:61vw}
+ .watchTable.count4 .watchCenter{width:40vw}
+ .byline{max-width:27vw}
+}
+@media(max-width:680px) and (orientation:portrait){
+ .center.roundCenter{width:89vw;top:56.3%;gap:5px}
+ .sixLayout .center.roundCenter{width:59vw}
+ .roundCenter .turn b{max-width:60vw}
+ .trickPlays{--w:min(11.3vw,6.12dvh);--gap:2.6vw;--caption:12px;--step:.64}
+ .sixLayout .byline{max-width:32vw}
+ .trickPlays.snug{--w:min(9.3vw,5.65dvh);--gap:6px;--caption:11px}
+ .trickPlays.snug .byline{max-width:20vw}
+ .trickPlays.small{--w:min(7.3vw,4.4dvh);--caption:11px}
+ .trickPlays.tiny{--w:min(6.1vw,3.6dvh);--step:.74;--caption:10px}
+ .trickPlays.micro{--w:19px;--step:.83}
+ .drawNote{max-width:76vw}
+}
+@media(max-height:560px) and (orientation:landscape){
+ .trickPlays{--w:6.65dvh;--caption:11px}
+ .trickPlays .byline{font-size:10px;line-height:1.12}
+ .trickPlay{gap:4px}
+ .trickPlays .corner{font-size:calc(var(--w)*.34)}
+ .trickPlays .corner:last-child{display:none}
+ .trickPlays .joker .corner{font-size:calc(var(--w)*.112)}
+ .trickPlays.snug{--w:6.1dvh}
+ .center.roundCenter{top:56.5%;gap:3px}
+ .trickPlays.small{--w:5.8dvh}
+ .trickPlays.micro{--w:19px}
+}

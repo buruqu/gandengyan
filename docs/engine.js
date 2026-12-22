@@ -154,16 +154,18 @@
       if (!last) throw Error('首出不能过牌');
       history.push({type:'pass',seat});
       if (++state.passes===n-1) {
-        const count=Math.min(n,deck.length);
-        for (let i=0;i<count;i++) {
-          const h=hands[(last.seat+i)%n];
-          h.push(deck.pop());
-          sorted(h);
+        const count=deck.length ? 1 : 0;
+        if (count) {
+          const leader=hands[last.seat];
+          leader.push(deck.pop());
+          sorted(leader);
         }
         history.push({type:'draw',seat:last.seat,count});
+        state.turn=last.seat;
         state.last=null;
         state.passes=0;
         state.round++;
+        return state;
       }
     } else {
       const cards=hand.filter(c=>ids.includes(c.id));

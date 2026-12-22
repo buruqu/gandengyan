@@ -195,10 +195,11 @@ function schedule(){
   if(!g||g.winner!==null||disconnected||busy||(!live()&&modal.open))return;
   const computer=!live()&&g.turn!==state.me;
   if(!computer&&!(autoPlay&&myTurn()))return;
-  timer=setTimeout(()=>{if(state.game===g)act(GDY.bot(g));},computer?(state.players.length>=5?570:880):670);
+  timer=setTimeout(()=>{if(state.game===g)act(GDY.bot(g));},Math.max(motionTable.delay()+460,computer?(state.players.length>=5?780:960):815));
 }
 function act(ids){
   const g=state.game;if(busy||!g||g.winner!==null)return;
+  if(motionTable.delay()>0){clearTimeout(timer);timer=setTimeout(()=>{if(state.game===g&&!modal.open)act(ids);else schedule();},motionTable.delay()+20);return;}
   if(live()){if(myTurn())send('act',{ids,version:state.version});return;}
   try{
     GDY.act(g,g.turn,ids);sound(g.history.at(-1).type);
@@ -223,15 +224,7 @@ function dismiss(){
   if(modal.open)modal.close();
   screen='';schedule();
 }
-function notes(){
-  const g=state.game;
-  const entries=g.history.slice().reverse().map(e=>{
-    const name=esc(state.players[e.seat].name);
-    if(e.type==='draw')return '<li class="draw">'+(e.count?'补牌 '+e.count+' 张':'牌堆已空')+' · '+name+' 领出</li>';
-    return '<li><b>'+name+'</b>'+(e.type==='pass'?'<em>不出</em>':'<span>'+e.cards.map(c=>'<i class="'+(c.s==='H'||c.s==='D'||c.r===17?'red':'')+'">'+({S:'♠',D:'♦',C:'♣',H:'♥',J:''})[c.s]+rank(c.r)+'</i>').join('')+'</span><em>'+e.combo.label+'</em>')+'</li>';
-  });
-  show('出牌记录','<ul class="history">'+(entries.join('')||'<li>本局还没有人出牌</li>')+'</ul>','history');
-}
+function notes(){openLedger(state);}
 function handProgress(s=state){
   return '第 '+s.gameNo+' / '+s.handLimit+' 把';
 }
@@ -400,7 +393,7 @@ function saveDetails(){
 function renderBar(){
   const g=state.game;
   const viewers=state.spectatorCount?'<span class="watch-count" title="观战人数" aria-label="'+state.spectatorCount+' 人观战">'+icon('eye')+state.spectatorCount+'</span>':'';
-  const stat=g?'<div class="stats"><span class="progress" title="'+handProgress()+'">'+handProgress()+'</span><span>'+icon('card')+'余牌 <b>'+g.deck.length+'</b></span><span>倍率 <b>×'+g.multiplier+'</b></span>'+viewers+'</div>':'';
+  const stat=g?'<div class="stats"><span class="progress" title="'+handProgress()+'">'+handProgress()+'</span><span class="stock">'+icon('card')+'余牌 <b>'+g.deck.length+'</b></span><span>倍率 <b>×'+g.multiplier+'</b></span>'+viewers+'</div>':'';
   bar.innerHTML='<div class="brand">'+logo()+
     (live()?btn('invite','邀请 '+state.code+icon('down'),'mode','aria-label="邀请好友或观战，房间 '+state.code+'"'):btn('choice','人机练习'+icon('down'),'mode'))+'</div>'+stat+
     '<nav>'+(live()?tool('leave','out',state.spectator?'退出观战':'离桌'):tool('friends','group','好友房'))+tool('rules','book','玩法')+tool('theme','camera','更换背景',true)+tool('sound',audioOn?'audio':'muted',audioOn?'关闭音效':'开启音效',true)+
@@ -444,15 +437,14 @@ function board(){
     const position=live()?full[distance-1]:seats[j-1];
     opponents+=playerHTML(i,position,state,!ended&&passed?'不出':'');
   }
-  const lead=last?'<div class="showcase" style="--count:'+last.cards.length+'">'+cardsHTML(last.cards)+'</div><div class="lastLabel">'+
-    esc(last.seat===me?'你':players[last.seat].name)+' · '+last.combo.label+'</div>':'';
+  const lead=trickHTML(state);
   const indicator=ended?'本局结束':myTurn()?(autoPlay?'托管中':last?'轮到你接牌':'轮到你出牌'):esc(players[g.turn].name)+' 思考中';
   const actions=ended?btn('finish','查看结算','primary'):autoPlay?btn('auto','取消托管','primary'):
     btn('pass','不出','action pass',!myTurn()||!last?'disabled':'')+
     btn('hint',icon('hint')+'提示','action hint',!myTurn()?'disabled':'')+
     btn('play','出牌','action play',!myTurn()?'disabled':'');
   table.className='count'+n+(live()||n>=5?' sixLayout':'')+(last?' hasLast':'');
-  table.innerHTML=opponents+'<div class="center">'+(last?lead:'<div class="crest">'+icon('star')+'</div>')+
+  table.innerHTML=opponents+'<div class="center'+(lead?' roundCenter':'')+'">'+(lead?lead:'<div class="crest">'+icon('star')+'</div>')+
     '<div class="turn" aria-live="polite"><i></i><b>'+indicator+'</b><i></i></div></div>'+
     '<div class="actions">'+actions+'</div>'+
     '<div class="hand" style="--count:'+myCards.length+'">'+cardsHTML(myCards,true)+'</div>'+
@@ -461,13 +453,16 @@ function board(){
   markSelected();
   if(ended&&seenResult!==(state.code||'local')+state.gameNo&&!modal.open){
     clearTimeout(pendingResult);
-    pendingResult=setTimeout(()=>{if(!modal.open&&state.game===g)finish();},420);
+    pendingResult=setTimeout(()=>{if(!modal.open&&state.game===g)finish();},825);
   }
 }
 function render(){
+  const prior=motionTable.before(state);
   renderBar();
   document.body.classList.toggle('waiting',!state.game);
   if(state.game)board();else waitRoom();
+  motionTable.after(state,prior);
+  refreshLedger(state);
   tableChat.sync(state);
   if(disconnected)table.insertAdjacentHTML('beforeend','<b class="reconnect">连接中断，正在重连…</b>');
   schedule();
