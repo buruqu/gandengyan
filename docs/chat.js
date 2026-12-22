@@ -1,7 +1,7 @@
 'use strict';
 // Chat lives beside the table so turns and background syncs never replace the draft.
 const tableChat=(()=>{
-  let key,seq=0,unread=false,fetching=false,sending=false,history=[],active=new Map(),expiry;
+  let key,seq=0,unread=false,fetching=false,sending=false,history=[];
   let visit=0,photoSeq=0,pendingPhoto=null;
   let custom=[],tab='log',soloGame,character=0;
   const panel=document.createElement('aside');
@@ -93,30 +93,26 @@ const tableChat=(()=>{
     if(!panel.hidden)return close();
     const av=state.players[state.me].avatar;
     character=Number.isInteger(av)&&av>=6?av>=12?av-12:av-6:0;
-    panel.hidden=false;switchTab('log');
+    panel.hidden=false;fitChat();switchTab('log');
     if(matchMedia('(pointer:fine)').matches)field.focus();
   }
-  function balloons(){
-    clearTimeout(expiry);
-    const now=Date.now();
-    let next=Infinity;
-    for(const [id,b] of active){
-      if(b.until<=now)active.delete(id);else next=Math.min(next,b.until);
+  const reactions=createBalloons($('#stage'),content);
+  // The visual viewport shrinks when the phone keyboard opens even when 100dvh does not.
+  function fitChat(){
+    const v=window.visualViewport;
+    if(!v||panel.hidden)return;
+    const screen=$('#stage').getBoundingClientRect();
+    const inset=screen.bottom-(v.offsetTop+v.height);
+    const keyboard=inset>75 && v.scale<=1.05;
+    panel.classList.toggle('with-keyboard',keyboard);
+    if(keyboard){
+      panel.style.setProperty('--keyboard-inset',Math.round(inset)+'px');
+      panel.style.setProperty('--visible-height',Math.floor(v.height)+'px');
     }
-    for(const host of document.querySelectorAll('#table [data-player]')){
-      const i=Number(host.dataset.player),p=state.players[i];
-      const item=p&&active.get(p.id||(i===state.me?'me':null));
-      const old=host.querySelector('.balloon');
-      if(old&&item&&old.dataset.msg===String(item.m.id))continue;
-      old?.remove();
-      host.classList.toggle('talking',!!item);
-      if(item){
-        const target=host.querySelector('.identity')||host;
-        target.insertAdjacentHTML('beforeend','<span class="balloon '+(item.m.text?'words':'picture')+'" role="status" data-msg="'+item.m.id+'">'+content(item.m)+'</span>');
-      }
-    }
-    if(next!==Infinity)expiry=setTimeout(balloons,Math.max(1,next-Date.now()+5));
   }
+  window.visualViewport?.addEventListener('resize',fitChat);
+  window.visualViewport?.addEventListener('scroll',fitChat);
+  window.addEventListener('resize',fitChat);
   function receive(data,restoring=false){
     const incoming=data.messages.filter(m=>m.id>seq);
     seq=Math.max(seq,data.chatSeq);
@@ -124,10 +120,10 @@ const tableChat=(()=>{
     history=history.concat(incoming).slice(-40);
     if(!restoring){
       for(const m of incoming){
-        active.set(m.from,{m,until:Date.now()+(m.text?Math.min(9000,4200+[...m.text].length*100):5000)});
+        reactions.show(m);
         if(m.from!==mine())unread=true;
       }
-      balloons();badge();
+      reactions.sync(state);badge();
     }
     renderHistory(true);
   }
@@ -146,10 +142,10 @@ const tableChat=(()=>{
     if(reset){
       key=next;soloGame=snap.game;
       review.querySelectorAll('button').forEach(b=>b.disabled=false);
-      active.clear();history=[];seq=0;field.value='';unread=fetching=sending=false;
+      reactions.clear();history=[];seq=0;field.value='';unread=fetching=sending=false;
       close();
     }
-    balloons();badge();
+    reactions.sync(snap);badge();
     if(!snap.spectator&&snap.token&&snap.chatSeq>seq&&!fetching)pull(reset);
   }
   async function post(payload){

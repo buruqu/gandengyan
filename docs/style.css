@@ -362,19 +362,15 @@ body.overhead.warm:not(.waiting) .scenery{background-image:url('warm-overhead.we
  .modalBody{padding:15px}.modalBody .row button{padding-inline:.7em}
 }
 /* Messages stay separate from the pass indicator and never take clicks from cards. */
-.talking{z-index:4}
-.balloon{display:block;position:absolute;pointer-events:none;z-index:4;bottom:calc(100% + 10px);left:8%;width:max-content;text-align:left;color:#442e24;filter:drop-shadow(0 3px 4px #361f1845);animation:place .16s ease-out}
+#chatBalloons{position:absolute;inset:0;pointer-events:none;z-index:5;overflow:hidden}
+.balloon{display:block;position:absolute;pointer-events:none;z-index:4;width:max-content;text-align:left;color:#442e24;filter:drop-shadow(0 3px 4px #361f1845);animation:place .16s ease-out}
 .balloon.words{padding:.6em .95em;border-radius:16px;background:#fffdf2;border:2px solid #efcf94;font-weight:750;font-size:clamp(13px,1.2vw,19px);max-width:min(18vw,275px);line-height:1.4}
-.balloon.words:after{content:"";position:absolute;left:19px;bottom:-8px;width:12px;height:12px;transform:rotate(45deg);border-bottom:2px solid #efcf94;border-right:2px solid #efcf94;background:#fffdf2}
+.balloon.words:after{content:"";position:absolute;left:var(--tail,19px);bottom:-8px;width:12px;height:12px;transform:rotate(45deg);border-bottom:2px solid #efcf94;border-right:2px solid #efcf94;background:#fffdf2}
 .balloon .chatText{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
-.right .balloon,.place:nth-child(n+4) .balloon{left:auto;right:8%}
-.right .balloon.words:after,.place:nth-child(n+4) .balloon.words:after{left:auto;right:19px}
+.balloon.words[data-side=right]:after{left:-8px;bottom:calc(50% - 6px);transform:rotate(135deg)}
+.balloon.words[data-side=left]:after{right:-8px;left:auto;bottom:calc(50% - 6px);transform:rotate(-45deg)}
 .stickerArt{display:block;width:100%;height:100%;object-fit:contain}
-.balloon.picture{width:min(12vw,15dvh,160px);height:min(12vw,15dvh,160px);bottom:96%}
-.across .balloon{left:auto;right:calc(100% + 8px);bottom:34%}
-.across .balloon.words:after{bottom:30%;right:-8px;left:auto;transform:rotate(-45deg)}
-.upper .balloon.picture{bottom:83%;left:92%}
-.right.upper .balloon.picture{right:92%;left:auto}
+.balloon.picture{width:min(12vw,15dvh,160px);height:min(12vw,15dvh,160px)}
 #chatPanel{position:absolute;right:3.5%;bottom:5%;width:min(358px,94vw);max-height:90dvh;z-index:8;color:#3b281f;background:#fffbf2;border:1px solid #f8ddb5;box-shadow:0 12px 35px #27180754;border-radius:21px;overflow:hidden;font-size:14px;animation:place .15s ease-out}
 #chatPanel:not([hidden]){display:flex;flex-direction:column}
 #chatPanel header,#chatPanel header b,.chatTabs,#chatPanel form,.chatLine{display:flex;align-items:center}
@@ -412,16 +408,6 @@ body.overhead.warm:not(.waiting) .scenery{background-image:url('warm-overhead.we
  #chatPanel{right:3%;bottom:2.5%}
  .balloon.words{max-width:36vw;font-size:12px;padding:.4em .7em}
  .balloon.picture{width:min(21vw,10dvh);height:min(21vw,10dvh)}
- .self .balloon{left:30vw;bottom:0}.self .balloon.words{bottom:18%}.self .balloon.words:after{left:-8px;bottom:30%;transform:rotate(135deg)}.self .balloon.picture{height:min(10dvh,20vw);bottom:-1dvh}
- .player:not(.self) .balloon,.player.upper .balloon.picture{left:0;right:auto;bottom:108%}
- .player.lower.left .balloon{left:103%;bottom:20%}.player.lower.right .balloon{right:103%;bottom:20%}
- .player.lower.left .balloon.words:after{left:-8px;bottom:25%;transform:rotate(135deg)}
- .player.lower.right .balloon.words:after{right:-8px;bottom:25%;transform:rotate(-45deg)}
- .player.right .balloon,.player.right.upper .balloon.picture{left:auto;right:0}
- .player.across .balloon{right:auto;left:50%;transform:translateX(-50%);bottom:112%}
- .player.across .balloon.words:after{right:calc(50% - 7px);bottom:-8px;transform:rotate(45deg)}
- .place:nth-child(4) .balloon{left:5%;right:auto}.place:nth-child(4) .balloon.words:after{left:19px;right:auto}
- .place:nth-child(3) .balloon{left:auto;right:5%}.place:nth-child(3) .balloon.words:after{right:19px;left:auto}
 }
 @media(max-height:560px) and (orientation:landscape){
  #chatPanel{right:2%;bottom:3%;max-height:94dvh}
@@ -451,14 +437,6 @@ body.overhead.warm:not(.waiting) .scenery{background-image:url('warm-overhead.we
 .bandArt b{position:absolute;white-space:nowrap;bottom:3%;left:50%;transform:translateX(-50%) rotate(-4deg);font:1000 21cqw/1.18 "Microsoft YaHei",sans-serif;letter-spacing:.03em;color:var(--letter);-webkit-text-stroke:5cqw #462639;paint-order:stroke fill;filter:drop-shadow(1.5px 0 #fff) drop-shadow(-1.5px 0 #fff) drop-shadow(0 1.5px #fff) drop-shadow(0 -1.5px #fff)}
 .chatTabs button:last-child{flex:1.48}
 .chatTabs{padding-inline:8px;gap:2px}
-@media(min-width:681px),(orientation:landscape){
- .self .balloon.picture{left:94%;bottom:44%;width:min(9vw,14dvh);height:min(9vw,14dvh)}
- .place .balloon{bottom:85%}
-}
-@media(max-width:680px) and (orientation:portrait){
- .place .balloon{bottom:77%}
- .self .balloon.picture{left:27vw}
-}
 
 
 .illustrated .qAvatar{display:block;width:100%;height:100%}

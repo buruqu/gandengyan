@@ -18,3 +18,39 @@
 .chatBody.band{height:min(352px,57dvh)}
 @media(max-width:425px){.chatBody.band{height:min(87vw,53dvh)}}
 @media(max-height:470px) and (orientation:landscape){.chatBody.band{height:50dvh}}
+
+#chatPanel header,#chatPanel form,#chatPanel .chatTabs{flex-shrink:0}
+#chatPanel .chatBody{min-height:0}
+#chatPanel.with-keyboard{
+  bottom:calc(var(--keyboard-inset) + 4px);
+  max-height:calc(var(--visible-height) - 8px);
+}
+@media(max-width:680px) and (orientation:portrait){
+  #chatPanel{bottom:max(2.5dvh,env(safe-area-inset-bottom));max-height:calc(94dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
+  #bar{padding-top:max(12px,env(safe-area-inset-top))}
+  .quick{bottom:max(3%,env(safe-area-inset-bottom))}
+  .self{bottom:max(2.25%,env(safe-area-inset-bottom))}
+  #chatPanel form{padding:8px;gap:5px}
+  #chatPanel .chatTabs button{height:35px}
+  .modalBody input[type=text],.modalBody input#nick,.modalBody input#roomCode{font-size:16px}
+  #chatPanel.with-keyboard .chatBody{height:32dvh}
+  .balloon.words{max-width:min(37vw,182px)}
+}
+@media(max-width:360px){
+  #chatPanel .chatTabs{padding-inline:5px;gap:1px}
+  #chatPanel .chatTabs button{font-size:12px}
+  #chatPanel [type=submit]{width:53px}
+  .ld-toolbar .ld-filters button{min-height:34px}
+  .stats .progress{padding-inline:.5em}
+}
+@media(max-height:560px) and (orientation:landscape){
+  #bar{padding-left:max(2.5vw,env(safe-area-inset-left));padding-right:max(2.5vw,env(safe-area-inset-right))}
+  .quick,#chatPanel{right:max(2.5vw,env(safe-area-inset-right))}
+  .self{left:max(4%,env(safe-area-inset-left))}
+  .quick,.self{bottom:max(4%,env(safe-area-inset-bottom))}
+  .balloon.words{max-width:min(25vw,182px)}
+  #chatPanel.with-keyboard header,#chatPanel.with-keyboard .chatTabs{display:none}
+  #chatPanel.with-keyboard form{padding-block:3px}
+  #chatPanel.with-keyboard .photoReview img{height:15dvh}
+}
+@media(prefers-reduced-motion:reduce){.balloon{animation:none}}
