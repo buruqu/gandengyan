@@ -9,6 +9,35 @@ const ledgerView=(()=>{
     return '<span class="ld-card'+(red?' ld-red':'')+(joker?' ld-joker':'')+'" aria-label="'+suits[c.s]+esc(rank(c.r))+'">'+
       esc(rank(c.r))+pip+'</span>';
   }
+  function overview(s){
+    const played=new Map();
+    let round=1;
+    for(const event of s.game.history){
+      if(event.type==='draw')round++;
+      if(event.type!=='play')continue;
+      for(const c of event.cards){
+        played.set(c.s+c.r,{card:c,round,name:s.players[event.seat].name,combo:event.combo.label});
+      }
+    }
+    const cell=(suit,r)=>{
+      const key=suit+r,hit=played.get(key),label=suits[suit]+rank(r);
+      if(!hit)return '<span class="ld-slot" aria-label="'+label+'未出">'+(suit==='J'?label:'')+'</span>';
+      const info=label+' · '+hit.name+' · 第 '+hit.round+' 轮 · '+hit.combo;
+      return '<button type="button" class="ld-hit" data-piece="'+key+'" data-info="'+esc(info)+'" aria-label="'+esc(info)+'" aria-pressed="false">'+face(hit.card)+'</button>';
+    };
+    const ranks=Array.from({length:13},(_,i)=>i+3);
+    const grid='<div class="ld-grid" role="group" aria-label="本把已出牌"><span></span>'+
+      ranks.map(r=>'<b>'+rank(r)+'</b>').join('')+
+      ['S','H','C','D'].map(suit=>'<span class="ld-suit'+('HD'.includes(suit)?' ld-red':'')+'" aria-label="'+suits[suit]+'"><svg viewBox="0 0 100 100" aria-hidden="true"><path fill="currentColor" d="'+shapes[suit]+'"/></svg></span>'+
+        ranks.map(r=>cell(suit,r)).join('')).join('')+'</div>';
+    const foot='<div class="ld-foot"><div class="ld-kings">'+cell('J',16)+cell('J',17)+'</div>'+
+      '<div class="ld-detail" role="status">'+(played.size?'点一张牌查看出牌人':'本把还没有人出牌')+'</div></div>';
+    return {summary:'第 '+s.gameNo+' 把 · 已出 '+played.size+' 张',rows:grid+foot};
+  }
+  function selectPiece(root,piece){
+    for(const b of root.querySelectorAll('[data-piece]'))b.setAttribute('aria-pressed',String(b===piece));
+    root.querySelector('.ld-detail').textContent=piece.dataset.info;
+  }
   function content(s,all){
     const game=s.game,rounds=[];
     let current=[],total=0;
@@ -39,27 +68,38 @@ const ledgerView=(()=>{
     const root=modal.querySelector('.ld-root');
     if(!root||!s.game)return;
     const list=root.querySelector('.ld-list');
-    const {summary,rows}=content(s,root.dataset.mode==='all');
+    const showGrid=root.dataset.mode==='grid';
+    const {summary,rows}=showGrid?overview(s):content(s,root.dataset.mode==='all');
     if(list.ledgerMarkup===rows&&root.querySelector('.ld-summary').textContent===summary)return;
+    const selected=list.querySelector('[data-piece][aria-pressed="true"]')?.dataset.piece;
     const pos=list.scrollTop,top=list.getBoundingClientRect().top;
     const anchor=!reset&&pos>0&&Array.from(list.querySelectorAll('[data-ld-key]')).find(el=>el.getBoundingClientRect().bottom>top);
     const offset=anchor&&anchor.getBoundingClientRect().top-top;
     root.querySelector('.ld-summary').textContent=summary;
     list.innerHTML=rows;
     list.ledgerMarkup=rows;
+    if(showGrid){
+      list.scrollTop=0;
+      const btn=selected&&list.querySelector('[data-piece="'+selected+'"]');
+      if(btn)selectPiece(root,btn);
+      return;
+    }
     const next=anchor&&list.querySelector('[data-ld-key="'+anchor.dataset.ldKey+'"]');
     list.scrollTop=reset?0:next?list.scrollTop+next.getBoundingClientRect().top-list.getBoundingClientRect().top-offset:pos;
   }
   function open(s){
-    const body='<div class="ld-root" data-mode="plays"><div class="ld-toolbar"><b class="ld-summary"></b>'+
+    const body='<div class="ld-root" data-mode="grid"><div class="ld-toolbar"><b class="ld-summary"></b>'+
       '<div class="ld-filters" role="group" aria-label="记录筛选">'+
-      '<button type="button" data-ld-mode="plays" aria-pressed="true">只看出牌</button>'+
+      '<button type="button" data-ld-mode="grid" aria-pressed="true">全盘总览</button>'+
+      '<button type="button" data-ld-mode="plays" aria-pressed="false">按轮回看</button>'+
       '<button type="button" data-ld-mode="all" aria-pressed="false">全部动作</button></div></div>'+
       '<div class="ld-list" tabindex="0" role="region" aria-label="本把各轮记录"></div></div>';
     show('出牌记录',body,'history','ledger-dialog');
     const root=modal.querySelector('.ld-root');
     root.ledgerState=s;
     root.addEventListener('click',event=>{
+      const piece=event.target.closest('[data-piece]');
+      if(piece)return selectPiece(root,piece);
       const button=event.target.closest('[data-ld-mode]');
       if(!button||button.dataset.ldMode===root.dataset.mode)return;
       root.dataset.mode=button.dataset.ldMode;
@@ -68,7 +108,7 @@ const ledgerView=(()=>{
     });
     update(s,true);
   }
-  return {open,update};
+  return {open,update,overview};
 })();
 function openLedger(state){ledgerView.open(state);}
 function refreshLedger(state){
