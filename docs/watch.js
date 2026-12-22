@@ -27,7 +27,7 @@ function watchBoard(state) {
     '<div class="center watchCenter">'+onTable+
     '<div class="watchTurn" role="status">'+icon(ended?'star':'play')+'<b>'+esc(name)+'</b>'+
     (ended?'获胜':last?'接牌':'领出')+'</div></div></div>'+
-    '<div class="watchFooter"><strong>'+eye+'观战中</strong>'+
+    '<div class="watchFooter"><strong>'+eye+watcherTitle(state)+'</strong>'+
     btn('history',icon('history')+'记录','mini')+
     (ended?btn('finish','查看结算','mini'):'')+
     (ended&&n<GDY.MAX_PLAYERS?btn('takeSeat','选座加入','mini watchJoin'):'')+'</div>';

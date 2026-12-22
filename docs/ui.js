@@ -87,7 +87,7 @@ function playerHTML(i,pos,snap,action=''){
   const p=snap.players[i],g=snap.game,self=i===snap.me,active=g?.winner===null&&g.turn===i;
   const name='<span class="name">'+esc(p.name)+'</span>';
   return '<div data-player="'+i+'" class="player '+pos+(active?' current':'')+(!p.online?' offline':'')+'">'+
-    '<div class="identity">'+(self?btn('profile',portrait(p.avatar)+'<i>'+icon('edit')+'</i>','profile','aria-label="修改昵称和头像" title="修改昵称和头像"'):portrait(p.avatar))+
+    '<div class="identity">'+(self?btn('profile',portrait(p.avatar)+'<i>'+icon('edit')+'</i>','profile','aria-label="修改昵称和头像" title="修改昵称和头像"'):canManage(snap)?memberButton(p,portrait(p.avatar),'member-face'):portrait(p.avatar))+
     (g?.dealer===i?'<strong class="dealer">庄</strong>':'')+
     '<div class="nametag">'+name+'<span class="score">'+icon('star')+p.score+'</span></div></div>'+
     (self?'':backs(g.hands[i].length))+(!p.online?'<span class="speech">离线</span>':action?'<span class="speech">'+action+'</span>':'')+'</div>';

@@ -129,6 +129,26 @@ function remove(room, p, reason) {
 function roster(players,now) {
   return players.map(q=>({id:q.id,name:q.name,slot:q.slot,avatar:q.avatar,score:q.score,online:online(q,now)}));
 }
+function kick(room, host, data, now) {
+  if (room.host!==host) fail(403,'仅房主可移出成员');
+  if (data.targetId===host.id) fail(403,'不能移出自己');
+  const player=room.players.find(q=>q.id===data.targetId);
+  const target=player || [...room.watchers.values()].find(w=>w.id===data.targetId);
+  if (!target) fail(409,'该成员已离开，请刷新成员列表');
+  if (data.targetOnline!==undefined && data.targetOnline!==online(target,now))
+    fail(409,'该成员的在线状态已变化，请重新确认');
+  if (player) {
+    const phase=!room.game?'waiting':room.game.winner===null?'playing':'finished';
+    if (data.matchNo!==room.matchNo || data.gameNo!==room.gameNo || data.phase!==phase || data.dealId!==room.dealId)
+      fail(409,'牌局状态已变化，请重新确认');
+    remove(room,player,'已被房主移出房间');
+  } else {
+    room.watchers.delete(target.token);
+  }
+  // Briefly explain a revoked session to reconnecting clients without banning new visits.
+  room.kicked.set(target.token,now+120000);
+  if (room.kicked.size>64) room.kicked.delete(room.kicked.keys().next().value);
+}
 function validLimit(value) {
   if (!Number.isSafeInteger(value) || value<=0) fail(400,'每轮把数须为正整数');
   return value;
@@ -143,6 +163,8 @@ function view(room, p, now) {
   const me = players.indexOf(p);
   const spectator=me===-1;
   return {code,...matchInfo(room),spectator,chatSeq:spectator?0:room.chatSeq, token:p.token, me, host:players.indexOf(room.host), version, gameNo, message,
+    ...(room.host===p?{dealId:room.dealId,watchers:Array.from(room.watchers.values(),w=>({id:w.id,number:w.number,online:online(w,now)}))}:{}),
+    ...(spectator?{watcherNumber:p.number}:{}),
     players:roster(players,now),
     game:game && {...game, deck:Array(game.deck.length).fill(null),
       hands:game.hands.map((h,i)=>!spectator && (i===me || game.winner!==null) ? h : Array(h.length).fill(null))}};
@@ -171,6 +193,8 @@ function createServer(clock = Date.now, env = process.env) {
   }
   const rooms = new Map();
   function expire(room, now) {
+    for (const [token,until] of room.kicked)
+      if (now>=until) room.kicked.delete(token);
     for (const [token,w] of room.watchers)
       if (now-w.seen>=120000) room.watchers.delete(token);
     for (const p of [...room.players])
@@ -186,19 +210,22 @@ function createServer(clock = Date.now, env = process.env) {
       do {code = String(randomInt(100000,1000000));} while (rooms.has(code));
       const p = player(data,now);
       const handLimit=validLimit(data.handLimit===undefined?8:data.handLimit);
-      const room = {code,handLimit,nextLimit:handLimit,completed:0,matchNo:1,watchers:new Map(),messages:[],chatSeq:0,players:[p],host:p,dealer:p,version:1,gameNo:0,game:null,message:''};
+      const room = {code,handLimit,nextLimit:handLimit,completed:0,matchNo:1,watchers:new Map(),watcherSeq:0,kicked:new Map(),
+        messages:[],chatSeq:0,players:[p],host:p,dealer:p,version:1,gameNo:0,dealId:0,game:null,message:''};
       rooms.set(code,room);
       return view(room,p,now);
     }
     const room = rooms.get(data.code);
     if (room) expire(room,now);
     if (!room?.players.length) fail(404,'房间不存在或已解散');
+    if (room.kicked.has(data.token) || (action==='join' && room.kicked.has(data.watchToken)))
+      fail(401,'你已被房主移出房间');
     const {players,game} = room;
     const playing = game && game.winner===null;
     if (action==='preview') return {code:room.code,players:roster(players,now),playing:!!playing,...matchInfo(room)};
     if (action==='watch') {
       if (room.watchers.size>=32) fail(409,'观战人数已满，请稍后再试');
-      const watcher={token:randomBytes(24).toString('hex'),seen:now};
+      const watcher={id:randomBytes(9).toString('base64url'),number:++room.watcherSeq,token:randomBytes(24).toString('hex'),seen:now};
       room.watchers.set(watcher.token,watcher);
       return view(room,watcher,now);
     }
@@ -230,6 +257,7 @@ function createServer(clock = Date.now, env = process.env) {
     if (!p) fail(401,'座位已失效，请重新加入');
     p.seen = now;
     switch(action) {
+      case 'kick': kick(room,p,data,now); break;
       case 'chat': return chat(room,p,data,now);
       case 'sync': break;
       case 'profile': {
@@ -273,6 +301,8 @@ function createServer(clock = Date.now, env = process.env) {
         room.message = '';
         room.gameNo=room.completed+1;
         room.version++;
+        // An interrupted hand can be dealt again with the same gameNo.
+        room.dealId=room.version;
         break;
       case 'act':
         if (!playing) fail(409,'当前没有进行中的对局');

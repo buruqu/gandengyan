@@ -122,11 +122,21 @@ function goSolo(msg){
   resetSelection();dismiss();seenResult='';state=solo;render();if(msg)notice(msg);
 }
 function accept(snap,entering=false){
-  const prev=state,old=prev?.game,g=snap.game,changedGame=entering||!live()||prev.matchNo!==snap.matchNo||prev.gameNo!==snap.gameNo||!!old!==!!g||prev.spectator!==snap.spectator;
+  const prev=state,old=prev?.game,g=snap.game;
+  // A quick restart after an interrupted deal can skip the lobby between two polls.
+  const changedGame=entering||!live()||prev.matchNo!==snap.matchNo||prev.gameNo!==snap.gameNo||
+    !!old!==!!g||prev.spectator!==snap.spectator||(old&&g&&lineupChanged(prev,snap));
   if(!entering&&live()&&snap.code===prev.code&&snap.version<prev.version)return;
   const changed=changedGame||snap.version!==prev?.version||snap.spectatorCount!==prev?.spectatorCount||disconnected||
     snap.players.some((p,i)=>p.online!==prev?.players[i]?.online);
-  if(!changed){tableChat.sync(snap);return;}
+  if(!changed){
+    // A watcher can be replaced between two polls without changing the count or the game.
+    if(watchersChanged(prev,snap)){
+      state={...prev,watchers:snap.watchers};
+      refreshMembers(prev);
+    }
+    tableChat.sync(snap);return;
+  }
   if(changedGame){
     dismiss();autoPlay=false;seenResult='';resetSelection();
     if(g)sound('draw');
@@ -134,7 +144,7 @@ function accept(snap,entering=false){
     resetSelection();sound(g.history.at(-1)?.type);
   }
   state=snap;room={code:snap.code,token:snap.token};save('room',room);
-  disconnected=false;render();
+  disconnected=false;render();refreshMembers(prev);
 }
 async function sync(){
   if(!room||busy||isFile||polling)return;
@@ -161,11 +171,13 @@ async function send(action,data={}){
     if(action==='create'||action==='join'||action==='profile')remember(snap.players[snap.me]);
     if(action!=='act')dismiss();
     accept(snap,['create','join','watch'].includes(action));
+    if(action==='kick')notice('已移出该成员');
   }catch(e){
     if(e.cancelled)return;
     if(room&&(e.status===401||e.status===404))goSolo(e.message);
     else {
       if(autoPlay)toggleAuto(false);
+      if(action==='kick'&&e.status===409&&screen==='kick')manageRoom();
       if(action==='join'&&e.status===409&&viewRoom&&e.message.includes('座位')){
         try{const info=await api('preview',{code:viewRoom.code});viewRoom=info;pickAvailable();edit('join');}catch{}
       }
@@ -403,7 +415,8 @@ function waitRoom(){
   const watching=state.spectator,host=state.me===state.host,ready=state.players.length>=2&&state.players.every(p=>p.online);
   const places=seatSlots.map(s=>{
     const i=state.players.findIndex(p=>p.slot===s),p=state.players[i];
-    return btn(p?'profile':'move','<small>'+(s+1)+' 号座</small>'+(p?portrait(p.avatar)+'<b>'+esc(p.name)+'</b><small>'+(p.online?((i===state.host?'房主':'已入座')+(i===state.me?' · 我':'')):'暂时离线')+'</small>':'<span class="vacant">'+icon('plus')+'</span><b>'+(watching?'空位':'换到这里')+'</b>'),'place'+(!watching&&i===state.me?' mine':''),'data-player="'+i+'" data-num="'+s+'" '+(watching||(p&&i!==state.me)?'disabled':''));
+    const removable=canManage(state)&&p&&i!==state.me;
+    return btn(removable?'pickMember':p?'profile':'move','<small>'+(s+1)+' 号座</small>'+(p?portrait(p.avatar)+'<b>'+esc(p.name)+'</b><small>'+(p.online?((i===state.host?'房主':'已入座')+(i===state.me?' · 我':'')):'暂时离线')+'</small>':'<span class="vacant">'+icon('plus')+'</span><b>'+(watching?'空位':'换到这里')+'</b>'),'place'+(removable?' occupied':!watching&&i===state.me?' mine':''),'data-player="'+i+'" data-num="'+s+'" '+(removable?'data-member="'+esc(p.id)+'" aria-label="管理 '+esc(p.name)+'，'+(s+1)+' 号座"':watching||(p&&i!==state.me)?'disabled':''));
   }).join('');
   table.className='';
   const limit=state.matchOver?state.nextLimit:state.handLimit;
@@ -411,11 +424,12 @@ function waitRoom(){
   const canSet=host&&(!state.gameNo||state.matchOver);
   const info='<div class="lobby-info">'+(canSet?btn('setHands',label+icon('edit'),'edit-count','aria-label="设置把数"'):'<span>'+label+'</span>')+
     (state.completed&&!state.matchOver?'<span>已完成 '+state.completed+' 把</span>':'')+
-    '<span>'+icon('eye')+' '+state.spectatorCount+' 人观战</span></div>';
+    '<span>'+icon('eye')+' '+state.spectatorCount+' 人观战</span>'+
+    (canManage(state)?btn('manageRoom',icon('group')+'成员管理','edit-count lobby-manage'):'')+'</div>';
   const options=watching?(state.players.length<GDY.MAX_PLAYERS?btn('takeSeat','选座加入','primary'):''):
     btn('profile',icon('edit')+'我的资料','secondary')+
     btn('start',host?(state.matchOver?'开始新一轮':state.completed?'继续下一把':'开始游戏'):'等待房主','primary',!host||!ready?'disabled':'');
-  table.innerHTML=(watching?'':'<div class="lobbyChat">'+tableChat.button()+'</div>')+'<div class="lobby"><div class="roomTitle">'+(watching?'观战中':'好友房')+' '+btn('copy',state.code+icon('copy'),'code')+'</div>'+info+
+  table.innerHTML=(watching?'':'<div class="lobbyChat">'+tableChat.button()+'</div>')+'<div class="lobby"><div class="roomTitle">'+(watching?watcherTitle(state):'好友房')+' '+btn('copy',state.code+icon('copy'),'code')+'</div>'+info+
     '<div class="places">'+places+'</div><p>'+esc(state.message||(watching?'等待房主开局':ready?(host?'朋友已入座，可以开局了':'等待房主开局'):'点左上角「邀请」分享链接，2～6 人可以开局'))+'</p><div class="row">'+options+'</div></div>';
 }
 function board(){
@@ -520,7 +534,8 @@ function invite(){
   show('邀请好友 · '+state.code,'<p>'+hint+'</p><div class="invite-actions">'+
     btn('invitePlayer',icon('group')+'复制邀请链接','primary')+
     btn('inviteWatcher',icon('eye')+'复制观战链接','secondary')+
-    btn('copy',icon('copy')+'复制房间号 '+state.code,'plain')+'</div>','invite');
+    btn('copy',icon('copy')+'复制房间号 '+state.code,'plain')+
+    (canManage(state)?btn('manageRoom',icon('group')+'成员管理','manage-link'):'')+'</div>','invite');
 }
 async function copyCode(kind){
   if(!live())return;
@@ -565,6 +580,7 @@ function showRules(){
   mountRulebook(modal.querySelector('.rulebook'));
 }
 const actions={
+  manageRoom,pickMember:askToRemove,cancelKick,confirmKick,
   close:dismiss, rules:showRules,history:notes,choice,friends,preview,theme:()=>chooseTheme(),
   count:(_,n)=>{soloCount=n;document.querySelectorAll('.options button').forEach(b=>b.classList.toggle('on',+b.dataset.num===n));},
   new:()=>{const limit=readLimit();if(limit){dismiss();localGame(soloCount,false,limit);sound('draw');}},

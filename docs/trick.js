@@ -52,7 +52,7 @@ const motionTable=(()=>{
     if(!g){
       seq=0;gameRef=lastKey=null;lockUntil=0;animLayer?.remove();return null;
     }
-    const key=[s.code||'solo',s.matchNo,s.gameNo,s.me,s.spectator].join('/');
+    const key=[s.code||'solo',s.matchNo,s.gameNo,s.me,s.spectator,s.code?s.players.map(p=>p.id).join('.'):''].join('/');
     const fresh=lastKey!==key||(!s.code&&gameRef!==g)||seq>g.history.length;
     const actions=g.history.slice(fresh?g.history.length:seq);
     const prev={fresh,actions,start:seq};
