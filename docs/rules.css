@@ -1,0 +1,70 @@
+/* Shared by the table dialog and the standalone rulebook. */
+dialog.rule-dialog{width:620px}
+.rule-dialog .modalBody{display:flex;flex-direction:column;min-height:0;overflow:hidden;padding:0}
+.rule-dialog .modalHead{gap:12px;padding:14px 20px}
+.rule-dialog .modalHead h2{display:flex;align-items:center;gap:9px;font-size:20px}
+.rule-dialog .modalHead h2 .ic{width:23px;color:#256753}
+.rule-dialog .rb-mode{margin-left:auto;color:#816447;font-size:13px}
+.rulebook,.rulebook *{box-sizing:border-box}
+.rulebook{color:#3f3229;display:flex;flex-direction:column;min-height:0;background:#fffbf3;overflow:hidden;font:500 15px/1.65 "Microsoft YaHei","PingFang SC",sans-serif}
+.rb-tabs,.rb-options{display:flex;gap:6px}
+.rulebook button{display:inline-flex;align-items:center;justify-content:center;cursor:pointer;font-family:inherit;font-weight:700;font-size:14px;line-height:1.4;color:#615348;min-height:39px;padding:7px 9px;border-radius:12px;border:1px solid transparent;background:transparent;touch-action:manipulation}
+.rulebook button:focus-visible{outline:3px solid #d5881d;outline-offset:1px}
+.rb-tabs{padding:12px 18px 11px;border-bottom:1px solid #e8decd;background:#fffaf0}
+.rb-tabs button{flex:1;white-space:nowrap}
+.rulebook button:hover{background:#eee8d9}
+.rb-tabs button[aria-pressed=true]{color:white;background:#226955}
+.rb-pages{padding:18px 24px 23px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#d7c7b2 transparent}
+.rulebook h3{font-size:19px;margin:0 0 12px;color:#214c40;line-height:1.5}
+.rulebook p{font-size:15px;margin:0 0 11px;line-height:1.72;color:#58483b}
+.rulebook p strong,.rb-example strong{color:#352a23}
+.rb-note,.rb-order{padding:10px 14px;border-radius:11px;background:#f9eed6;color:#795025;font-size:14px}
+.rb-order{font:bold 17px/1.4 Arial,sans-serif;letter-spacing:.02em;text-align:center;margin-bottom:12px;word-spacing:.1em}
+.rb-chart{display:grid;gap:8px;margin:14px 0}
+.rb-example{display:flex;gap:11px;align-items:center;min-height:35px;font-size:14px;color:#826749}
+.rb-example strong{min-width:5em}
+.rb-cards{display:inline-flex;gap:3px}
+.rb-cards b{display:inline-grid;place-items:center;height:34px;width:26px;background:white;box-shadow:0 2px 1px #57401b24;border:1px solid #dccfb8;border-radius:5px;font:800 18px/1 Arial,sans-serif;color:#242d44}
+.rb-cards b:nth-child(even),.rb-cards .rb-wild{color:#c14045}
+.rb-cards b.rb-wild{font-size:16px;background:#fff3cd}
+.rb-arrow{font-size:20px;color:#246752}
+.rb-quiz{margin-top:16px;border-top:1px dashed #d8c5aa;padding-top:15px}
+.rb-quiz h4{margin:0 0 12px;font-size:15px;line-height:1.7}
+.rb-quiz h4 span{display:inline-block;padding:1px 8px;background:#ffe4d4;color:#a03e1d;border-radius:7px;font-size:13px;margin-right:9px}
+.rb-options{flex-wrap:wrap;gap:8px}
+.rb-options button{flex:1 0 auto;background:white;border:1px solid #e1d5c3}
+.rb-options button[aria-pressed=true]{color:#155841;background:#def3e8;border-color:#5c9e84}
+.rb-options button.rb-wrong{color:#982f34;background:#ffe8e1;border-color:#dc8a76}
+.rb-answer:not(:empty){margin-top:12px;color:#255946;font-size:14px;line-height:1.65}
+.rb-options:has(.rb-wrong)+.rb-answer{color:#953b30}
+body.guide-page{display:grid;place-items:center;background:#f3e4ce;margin:0;padding:20px 12px;font-family:"Microsoft YaHei",sans-serif}
+.guide-page main{width:min(620px,100%);min-width:0;box-shadow:0 10px 35px #785a3130;border-radius:20px;overflow:hidden}
+.guide-page h1{color:#fff6db;background:#234e41;padding:18px 23px;font-size:21px;margin:0}
+.guide-page .rulebook{max-height:calc(100dvh - 112px)}
+@media(max-width:560px){
+ .rule-dialog .modalHead{padding:11px 14px}.rule-dialog .modalHead h2{font-size:18px}.rule-dialog .rb-mode{font-size:12px}
+ .rb-tabs{gap:2px;padding:8px}.rb-tabs button{padding-inline:3px;border-radius:9px;font-size:13px}
+ .rb-pages{padding:13px 15px 17px}.rulebook h3{font-size:17px;margin-bottom:10px}.rulebook p,.rb-quiz h4{font-size:14px}
+ .rb-options button{font-size:13px;padding-inline:7px}.rb-options{gap:6px}
+ .rb-example{gap:6px;font-size:13px}.rb-example strong{min-width:4em}.rb-cards{gap:2px}
+ .rb-cards b{width:clamp(19px,5.7vw,26px);height:30px;font-size:15px}.rb-arrow{font-size:16px}
+ .rb-order{font-size:clamp(12px,3.4vw,16px);padding:9px 2px;letter-spacing:0}
+ .guide-page main{border-radius:16px}.guide-page h1{font-size:18px;padding:13px 16px}
+ body.guide-page{padding:10px}.guide-page .rulebook{max-height:calc(100dvh - 78px)}
+}
+@media(max-width:345px){.rb-tabs button{font-size:12px}.rb-example strong{min-width:3em}.rule-dialog .modalHead h2 .ic{display:none}.rb-order{font-size:11px}}
+@media(max-height:500px) and (orientation:landscape){
+ .rule-dialog .modalHead{padding:6px 14px}.rb-tabs{padding:6px 14px}.rb-tabs button{min-height:32px}
+ .rb-pages{padding:12px 18px}.rule-dialog .modalHead h2{font-size:17px}.rulebook p{font-size:14px}
+ body.guide-page{padding:5px}.guide-page h1{font-size:16px;padding:9px 18px}.guide-page .rulebook{max-height:calc(100dvh - 55px)}
+}
+
+.rb-answer{scroll-margin-block-end:16px}
+@media(min-width:561px) and (min-height:501px) and (max-height:780px){
+ .rb-pages{padding:14px 22px 16px}
+ .rb-chart{gap:6px;margin:10px 0}
+ .rulebook h3{margin-bottom:9px}
+ .rb-quiz{margin-top:12px;padding-top:12px}
+ .rb-quiz h4{margin-bottom:9px}
+ .rb-answer:not(:empty){margin-top:8px}
+}

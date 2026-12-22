@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: buruqu-gandengyan
+    runtime: node
+    region: singapore
+    plan: free
+    branch: main
+    buildCommand: node --check server.js && node --check docs/engine.js
+    startCommand: node server.js
+    healthCheckPath: /healthz
+    autoDeployTrigger: "off"
+    envVars:
+      - key: NODE_VERSION
+        value: "22.22.2"
+      - key: HOST
+        value: 0.0.0.0
+      - key: API_ONLY
+        value: "1"
+      - key: ALLOWED_ORIGIN
+        value: https://buruqu.github.io
+
